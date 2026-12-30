@@ -1,7 +1,7 @@
 # Estado del Flujo Multi-Agente
-- **Rama activa:** `chore/integrar-subagentes`
+- **Rama activa:** `main`
 - **Modo:** `Brownfield`
-- **Fase actual:** `Completada — En espera de orden explícita para @github (Compuerta Humana 2)`
+- **Fase actual:** `Publicado v1.4.0 — Fase 4 pendiente de nueva rama`
 - **Iteración:** `Intento 1/3`
 - **Última actualización:** `2026-12-30`
 - **Compuerta Humana 1:** `APROBADA`
@@ -10,5 +10,5 @@
   - `@qa-frontend`: `QA-FRONTEND: APROBADO`
   - `@seguridad`: `SEGURIDAD: APROBADA`
   - `@revisor`: `VEREDICTO: APROBADO`
-  - `@github`: `PENDIENTE`
+  - `@github`: `PUBLICADO: v1.4.0`
 - **Bloqueos activos:** Ninguno

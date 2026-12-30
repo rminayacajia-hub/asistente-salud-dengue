@@ -22,7 +22,7 @@ El dengue es endémico en las provincias de la Costa y la Amazonía del Ecuador,
 ---
 
 ## 3. Estado del Despliegue y Endpoints Principales
-- **Estado del Producto:** Operativo y certificado (Versión `1.3.0` — Semanas 1 a 4 completadas + Compuerta Humana WhatsApp, Aviso Legal IA/LOPDP y Rediseño UI Claro Clínico).
+- **Estado del Producto:** Operativo y certificado (Versión `1.4.0` — Semanas 1 a 4 completadas + Compuerta Humana WhatsApp, Aviso Legal IA/LOPDP y Rediseño UI Claro Clínico).
 - **URL de Despliegue / Ejecución:** Configurable mediante `BACKEND_URL` (Local: `http://localhost:8000` | Interfaz Streamlit: `http://localhost:8501` | Contenedor Docker listo para Render / Railway).
 - **Endpoints clave del Backend FastAPI:**
   - `GET /health` — Chequeo de salud y disponibilidad del servicio (*Liveness / Readiness probe*).
