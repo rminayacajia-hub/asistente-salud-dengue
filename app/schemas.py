@@ -8,6 +8,7 @@ Reglas para que el esquema funcione con el modo estricto de Gemini y Groq:
 """
 from __future__ import annotations
 
+import re
 from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -113,6 +114,55 @@ class RespuestaAsistente(Estricto):
     derivar_a: str | None = Field(description="Establecimiento de salud, hospital o ECU-911 al que debe acudir si hay signos de alarma")
 
 
+_REGEX_URL_WA = re.compile(
+    r"^https://wa\.me/593(?:9\d{8}|[2-7]\d{7})\?text=[A-Za-z0-9%._~-]+$"
+)
+_REGEX_URL_TEL = re.compile(r"^tel:\+593(?:9\d{8}|[2-7]\d{7})$")
+
+
+class AccionExternaPendiente(Estricto):
+    """
+    Propuesta de acción externa (WhatsApp Click-to-Chat o llamada telefónica)
+    construida de forma determinista en Python.
+    Cumple la Regla de Oro #6: nunca se ejecuta automáticamente; exige confirmación humana.
+    """
+    model_config = ConfigDict(extra="forbid")
+
+    tipo_accion: Literal["whatsapp", "llamada"] = Field(
+        description="Canal externo propuesto: 'whatsapp' o 'llamada'"
+    )
+    requiere_confirmacion: Literal[True] = Field(
+        default=True,
+        description="Siempre True para garantizar compuerta humana explícita",
+    )
+    numero_destino: str | None = Field(
+        default=None,
+        description="Número ecuatoriano normalizado en formato E.164 (+593...)",
+    )
+    borrador_mensaje: str | None = Field(
+        default=None,
+        description="Borrador exacto del mensaje propuesto para revisión humana",
+    )
+    url_accion: str | None = Field(
+        default=None,
+        description="Enlace seguro https://wa.me/... o tel:+... habilitado solo tras confirmación",
+    )
+    aviso_confirmacion: str = Field(
+        description="Instrucción clara de confirmación humana o solicitud de número válido",
+    )
+
+    @field_validator("url_accion")
+    @classmethod
+    def validar_url_accion_segura(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        if not (_REGEX_URL_WA.fullmatch(v) or _REGEX_URL_TEL.fullmatch(v)):
+            raise ValueError(
+                "url_accion debe coincidir estrictamente con 'https://wa.me/593...?text=...' o 'tel:+593...'"
+            )
+        return v
+
+
 class RespuestaChatAPI(BaseModel):
     """Respuesta final entregada por la API REST al usuario/frontend."""
     respuesta: str
@@ -121,6 +171,10 @@ class RespuestaChatAPI(BaseModel):
     fuentes: list[Fuente] = Field(default_factory=list, description="Fuentes oficiales consultadas (RAG semana 3)")
     proveedor: str | None = Field(default=None, description="Proveedor LLM que generó la respuesta")
     alerta_signo_alarma: bool = Field(default=False, description="Indica si se activó la Regla de Oro determinista en Python")
+    accion_pendiente: AccionExternaPendiente | None = Field(
+        default=None,
+        description="Acción externa propuesta (WhatsApp o llamada a familiar) sujeta a confirmación humana",
+    )
 
 
 # ======================================================================

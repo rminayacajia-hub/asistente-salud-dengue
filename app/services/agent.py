@@ -26,6 +26,7 @@ from app.tools.geosalud import (
     formatear_establecimientos_para_asistente,
     ubicar_establecimiento,
 )
+from app.tools.notificacion import construir_propuesta_notificacion
 
 # Límite estricto de iteraciones del agente (Prevención de Agencia Excesiva OWASP LLM06)
 MAX_ITERACIONES_AGENTE = 3
@@ -68,6 +69,26 @@ HERRAMIENTAS_AGENTE: list[dict[str, Any]] = [
         },
         "funcion": ubicar_establecimiento,
         "solo_lectura": True,
+    },
+    {
+        "nombre": "notificar_familiar",
+        "descripcion": (
+            "Prepara de forma determinista una propuesta de notificación a un familiar "
+            "(enlace WhatsApp Click-to-Chat o llamada telefónica E.164 Ecuador) "
+            "sujeta obligatoriamente a confirmación humana explícita (Regla de Oro #6)."
+        ),
+        "esquema_parametros": {
+            "type": "object",
+            "properties": {
+                "texto": {"type": "string", "description": "Solicitud del usuario con canal y número"},
+                "alerta_alarma": {"type": "boolean", "default": False},
+                "derivar_a": {"type": ["string", "null"], "default": None},
+            },
+            "required": ["texto"],
+        },
+        "funcion": construir_propuesta_notificacion,
+        "solo_lectura": False,
+        "requiere_confirmacion": True,
     },
 ]
 
@@ -120,6 +141,11 @@ def aplicar_regla_oro_agente(
             derivar_a = f"{c0['nombre']} ({c0['ciudad']} - {c0['direccion']}, Tel: {c0['telefono']})"
 
     fuentes_finales = [] if datos_llm.se_abstiene else (fuentes or [])
+    accion_pendiente = construir_propuesta_notificacion(
+        texto,
+        alerta_alarma=alerta_activa,
+        derivar_a=derivar_a,
+    )
 
     return RespuestaChatAPI(
         respuesta=datos_llm.respuesta,
@@ -128,4 +154,5 @@ def aplicar_regla_oro_agente(
         fuentes=fuentes_finales,
         proveedor=proveedor,
         alerta_signo_alarma=alerta_activa,
+        accion_pendiente=accion_pendiente,
     )
