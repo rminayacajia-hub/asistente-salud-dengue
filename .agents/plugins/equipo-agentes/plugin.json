@@ -1,0 +1,11 @@
+{
+  "name": "equipo-agentes",
+  "displayName": "Equipo Multi-Agente (GuíaVital — Python/FastAPI/RAG)",
+  "version": "1.0.0",
+  "description": "Equipo coordinado de 8 subagentes especialistas (analista, orquestador, implementador, tester, qa-frontend, seguridad, revisor y github) calibrado para GuíaVital (Python 3.12, FastAPI, Streamlit, ChromaDB RAG y principios SOLID).",
+  "suggestedPrompts": [
+    "Analiza el proyecto con @analista y propone un plan técnico con @orquestador",
+    "Audita la seguridad OWASP, LLM/RAG y LOPDP con @seguridad",
+    "Prepara el commit, CI/CD y release con @github"
+  ]
+}

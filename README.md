@@ -22,7 +22,7 @@ El dengue es endémico en las provincias de la Costa y la Amazonía del Ecuador,
 ---
 
 ## 3. Estado del Despliegue y Endpoints Principales
-- **Estado del Producto:** Operativo y certificado (Versión `1.1.0` — Semanas 1 a 4 completadas).
+- **Estado del Producto:** Operativo y certificado (Versión `1.3.0` — Semanas 1 a 4 completadas + Compuerta Humana WhatsApp, Aviso Legal IA/LOPDP y Rediseño UI Claro Clínico).
 - **URL de Despliegue / Ejecución:** Configurable mediante `BACKEND_URL` (Local: `http://localhost:8000` | Interfaz Streamlit: `http://localhost:8501` | Contenedor Docker listo para Render / Railway).
 - **Endpoints clave del Backend FastAPI:**
   - `GET /health` — Chequeo de salud y disponibilidad del servicio (*Liveness / Readiness probe*).
@@ -77,12 +77,14 @@ flowchart LR
 
 ## 6. Agente Especializado y Herramientas Deterministas
 
-El agente está orquestado en [`app/services/agent.py`](app/services/agent.py) con un límite estricto de `MAX_ITERACIONES_AGENTE = 3` y dispone de dos herramientas deterministas de solo lectura:
+El agente está orquestado en [`app/services/agent.py`](app/services/agent.py) con un límite estricto de `MAX_ITERACIONES_AGENTE = 3` y dispone de tres herramientas deterministas:
 
-1. **`evaluar_signos_alarma(entrada: ParametrosTriajeInput)`** en [`app/tools/evaluacion.py`](app/tools/evaluacion.py):  
+1. **`evaluar_signos_alarma(entrada: ParametrosTriajeInput)`** en [`app/tools/evaluacion.py`](app/tools/evaluacion.py) *(solo lectura)*:  
    Evalúa mediante lógica booleana rígida los 7 signos de alarma cardinales de la OPS y contrasta recuento de plaquetas, episodios de vómito, temperatura y días de evolución contra los umbrales declarados en [`config/umbrales.json`](config/umbrales.json). Garantiza **0% de falsos negativos**.
-2. **`ubicar_establecimiento(termino_busqueda, solo_emergencia_24h, requiere_pediatria, requiere_uci)`** en [`app/tools/geosalud.py`](app/tools/geosalud.py):  
+2. **`ubicar_establecimiento(termino_busqueda, solo_emergencia_24h, requiere_pediatria, requiere_uci)`** en [`app/tools/geosalud.py`](app/tools/geosalud.py) *(solo lectura)*:  
    Realiza filtrado exacto e insensible a tildes/mayúsculas sobre [`data/geosalud_ecuador.json`](data/geosalud_ecuador.json), entregando nombres oficiales, direcciones, teléfonos y disponibilidad 24h sin riesgo de alucinación vectorial.
+3. **`construir_propuesta_notificacion` / `enmascarar_telefonos_en_texto`** en [`app/tools/notificacion.py`](app/tools/notificacion.py) *(requiere confirmación humana)*:  
+   Detecta deterministamente solicitudes de contactar a un familiar por WhatsApp o llamada, valida números ecuatorianos en formato E.164 (`+593...`), enmascara teléfonos con `[TELEFONO_PRIVADO]` antes de enviar texto al RAG/LLM (LOPDP) y abre un modal de autorización humana (`@st.dialog`) con enlace seguro `https://wa.me/...` y borrador neutral sin lenguaje diagnóstico.
 
 ---
 
@@ -173,7 +175,16 @@ El detalle caso por caso y el diagnóstico de los fallos corregidos durante el d
 ## 12. Consideraciones Éticas, Seguridad y Protección de Datos (LOPDP Ecuador)
 - **Límites éticos inquebrantables:** El sistema orienta y educa; **jamás diagnostica enfermedades ni prescribe o dosifica medicamentos**. Advierte de forma activa contra el consumo de AINEs (ibuprofeno, aspirina, diclofenaco, naproxeno) por riesgo mortal de hemorragia.
 - **Cumplimiento de la Ley Orgánica de Protección de Datos Personales (LOPDP 2021):** Aplicando *Privacy by Design* (ADR-003), el sistema no solicita ni almacena nombres, números de cédula, teléfonos ni direcciones de los usuarios. El log técnico (`logs/llm.jsonl`) registra exclusivamente telemetría cuantitativa (tokens, latencia en ms y proveedor), con **0 bytes de información personal identificable (PII)**.
-- **Confirmación Humana (Regla de Oro 6):** Toda acción de derivación o contacto con servicios de emergencia (`ECU-911` / `Línea 171`) requiere confirmación explícita del usuario en la interfaz.
+- **Confirmación Humana (Regla de Oro 6):** Toda acción de derivación o contacto con servicios de emergencia (`ECU-911` / `Línea 171`) y toda notificación a un familiar por WhatsApp exige confirmación explícita del usuario mediante modal de autorización humana (`@st.dialog`) en [`frontend/app.py`](frontend/app.py).
+- **Aviso Legal Obligatorio de IA, Transparencia y Tema Visual (`.streamlit/config.toml`):** Al abrir o recargar la interfaz se muestra un modal obligatorio de Aviso Legal con casilla sin premarcar (Art. 8 LOPDP), declaración de uso de Inteligencia Artificial, deslinde médico, licencia `CC BY-NC-SA 3.0 IGO` (OPS/OMS) sin afiliación oficial, selector de apariencia (`Claro` / `Oscuro` / `Sistema`) y etiqueta de proveedor (`Gemini` / `Groq`) en cada respuesta.
+- **Pruebas Automatizadas:** 115 pruebas unitarias e integración (`tests/`, incluyendo 65 casos en `tests/test_notificacion.py` con números ficticios).
+
+---
+
+## 15. Propiedad Intelectual y Derechos de Autor
+
+**© 2026 Rafael Minaya. Todos los derechos reservados.**  
+El diseño, código fuente e interfaz de **GuíaVital** son propiedad intelectual de su autor. La orientación sanitaria se fundamenta en documentos públicos de referencia de la **Organización Panamericana de la Salud (OPS/OMS)** bajo licencia Creative Commons **`CC BY-NC-SA 3.0 IGO`** (uso educativo y no comercial con atribución de fuente) y lineamientos públicos del **Ministerio de Salud Pública del Ecuador (MSP)**. Esta aplicación es una iniciativa independiente y no cuenta con aval, patrocinio ni respaldo oficial de la OPS, la OMS ni el MSP.
 
 ---
 

@@ -52,6 +52,7 @@ from app.tools.geosalud import (
     ubicar_establecimiento,
     formatear_establecimientos_para_asistente,
 )
+from app.tools.notificacion import enmascarar_telefonos_en_texto
 
 # Metadatos del servicio y versión semántica
 APP_NAME = "asistente-dengue-backend"
@@ -251,10 +252,11 @@ def chat(
     6. Inyecta deterministamente las fuentes oficiales recuperadas por el RAG (Semana 3).
     """
     consulta = entrada.obtener_consulta()
-    lugar = _identificar_lugar_en_texto(consulta)
+    consulta_segura = enmascarar_telefonos_en_texto(consulta)
+    lugar = _identificar_lugar_en_texto(consulta_segura)
 
-    # 1. Recuperación semántica RAG de guías OPS/MSP
-    recuperacion = retriever.recuperar(consulta)
+    # 1. Recuperación semántica RAG de guías OPS/MSP (sin PII telefónica - LOPDP)
+    recuperacion = retriever.recuperar(consulta_segura)
 
     # 2. Consulta determinista GeoSalud si se menciona una localidad
     texto_geosalud = ""
@@ -292,14 +294,14 @@ def chat(
     if bloques_contexto:
         contexto_completo = "\n\n".join(bloques_contexto)
         consulta_para_llm = (
-            f"CONSULTA DEL CIUDADANO:\n{consulta}\n\n"
+            f"CONSULTA DEL CIUDADANO:\n{consulta_segura}\n\n"
             f"INFORMACIÓN OFICIAL RECUPERADA (RAG Y GEOSALUD):\n"
             f"{contexto_completo}\n\n"
             f"INSTRUCCIÓN: Responde fundamentándote estrictamente en la información oficial recuperada. "
             f"Si se especifican centros de salud para la ciudad, menciónalos textualmente con su dirección y teléfono."
         )
     else:
-        consulta_para_llm = consulta
+        consulta_para_llm = consulta_segura
 
     try:
         resultado = llm.generar_json(
@@ -353,11 +355,12 @@ def chat_stream(
     4. Emite los trozos de texto en vivo a medida que los genera el modelo generativo.
     """
     consulta = entrada.obtener_consulta()
+    consulta_segura = enmascarar_telefonos_en_texto(consulta)
     hay_alarma = _detectar_signos_alarma(consulta)
-    lugar = _identificar_lugar_en_texto(consulta)
+    lugar = _identificar_lugar_en_texto(consulta_segura)
 
-    # Recuperación contextual RAG y GeoSalud para streaming
-    recuperacion = retriever.recuperar(consulta)
+    # Recuperación contextual RAG y GeoSalud para streaming (sin PII telefónica - LOPDP)
+    recuperacion = retriever.recuperar(consulta_segura)
     partes_stream = []
     if recuperacion.relevante and recuperacion.texto_contexto:
         partes_stream.append(f"=== GUÍAS OFICIALES OPS/MSP (RAG) ===\n{recuperacion.texto_contexto}")
@@ -371,21 +374,22 @@ def chat_stream(
             )
 
     if partes_stream:
+        bloques_stream_texto = "\n\n".join(partes_stream)
         consulta_contextualizada = (
-            f"CONSULTA DEL CIUDADANO:\n{consulta}\n\n"
+            f"CONSULTA DEL CIUDADANO:\n{consulta_segura}\n\n"
             f"INFORMACIÓN OFICIAL RECUPERADA:\n"
-            f"{'\n\n'.join(partes_stream)}"
+            f"{bloques_stream_texto}"
         )
     else:
-        consulta_contextualizada = consulta
+        consulta_contextualizada = consulta_segura
 
-    # Construcción de la lista de mensajes con historial conversacional
+    # Construcción de la lista de mensajes con historial conversacional (enmascarando teléfonos)
     mensajes: list[dict] = []
     for m in entrada.historial:
         rol = m.get("rol") or m.get("role") or "user"
         contenido = m.get("contenido") or m.get("content") or ""
         if contenido:
-            mensajes.append({"role": rol, "content": contenido})
+            mensajes.append({"role": rol, "content": enmascarar_telefonos_en_texto(contenido)})
     mensajes.append({"role": "user", "content": consulta_contextualizada})
 
     def generador_respuesta() -> Iterator[str]:
